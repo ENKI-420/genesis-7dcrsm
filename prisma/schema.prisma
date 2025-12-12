@@ -1,0 +1,303 @@
+// ============================================================================
+//                    GENESIS 7D-CRSM PRISMA SCHEMA
+// ============================================================================
+//
+// Database schema for persisting:
+// - User identities (Ψ_user)
+// - Digital twins (Ξ_twin)
+// - CRSM7D trajectories
+// - Resonance fields
+// - Financial states
+// - Attractor field history
+//
+// Aligned with CRSM7D coordinates: (Λ, Φ, Γ, τ, ε, ψ, Ω)
+//
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// USER & IDENTITY
+// ============================================================================
+
+model User {
+  id        String   @id @default(cuid())
+  handle    String   @unique
+  email     String   @unique
+  name      String?
+  niche     String   @default("default")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  twins         DigitalTwin[]
+  platforms     UserPlatform[]
+  sessions      Session[]
+  toneProfile   ToneProfile?
+  financialState FinancialState?
+
+  @@index([handle])
+  @@index([email])
+}
+
+model ToneProfile {
+  id            String @id @default(cuid())
+  userId        String @unique
+  user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  authentic     Float  @default(0.7)
+  professional  Float  @default(0.5)
+  playful       Float  @default(0.5)
+  controversial Float  @default(0.2)
+  educational   Float  @default(0.5)
+
+  currentStress       Float @default(0.3)
+  currentSatisfaction Float @default(0.6)
+
+  updatedAt DateTime @updatedAt
+}
+
+model UserPlatform {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  platform       String   // twitter, instagram, tiktok, youtube, linkedin, etc.
+  followers      Int      @default(0)
+  engagementRate Float    @default(0.02)
+  accountAge     Int      @default(365) // days
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, platform])
+  @@index([platform])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token     String   @unique
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+}
+
+// ============================================================================
+// DIGITAL TWIN (Ξ_twin)
+// ============================================================================
+
+model DigitalTwin {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // CRSM7D Position
+  lambda    Float    // Λ - Coherence [0, 1]
+  phi       Float    // Φ - Consciousness [0, ∞)
+  gamma     Float    // Γ - Decoherence [0, 1]
+  tau       Float    // τ - Proper time
+  epsilon   Float    // ε - Torsion energy
+  psi       Float    // ψ - Phase angle [0, 360)
+  omega     Float    // Ω - Meta-origin [0, 1]
+
+  // Computed metrics
+  xi        Float    // Ξ = (Λ × Φ) / Γ
+  emergence Float    // E = Ξ × Ω
+
+  // Evolution state
+  generation Int     @default(1)
+  fitness    Float   @default(0)
+  potential  Float   @default(0)
+
+  // Strategy
+  archetype        String?
+  cadence          Int?
+  viralityPath     String[] @default([])
+  priorityPlatform String?
+  valueProposition String?
+
+  // Relations
+  trajectoryPoints TrajectoryPoint[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([xi])
+  @@index([emergence])
+}
+
+model TrajectoryPoint {
+  id        String      @id @default(cuid())
+  twinId    String
+  twin      DigitalTwin @relation(fields: [twinId], references: [id], onDelete: Cascade)
+
+  // CRSM7D coordinates at this point
+  lambda    Float
+  phi       Float
+  gamma     Float
+  tau       Float
+  epsilon   Float
+  psi       Float
+  omega     Float
+
+  // Step number in trajectory
+  step      Int
+
+  createdAt DateTime @default(now())
+
+  @@index([twinId, step])
+}
+
+// ============================================================================
+// RESONANCE FIELD
+// ============================================================================
+
+model ResonanceField {
+  id        String   @id @default(cuid())
+  twinId    String   @unique
+
+  affinity         Float @default(0.5)
+  trust            Float @default(0.5)
+  velocity         Float @default(0.5)
+  entanglement     Float @default(0.5)
+  platformCoupling Float @default(0.5)
+
+  // Non-local propagation state
+  totalReach        Float @default(0)
+  nonLocalAmplitude Float @default(0)
+  trendBackreaction Float @default(0)
+  networkMemory     Float @default(0)
+
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================================================
+// FINANCIAL STATE
+// ============================================================================
+
+model FinancialState {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  totalRevenue      Float @default(0)
+  revenueVelocity   Float @default(0)
+  projectedGrowth   Float @default(0)
+  stabilityIndex    Float @default(0.5)
+  freedomIndex      Float @default(0)
+
+  // Revenue streams (JSON for flexibility)
+  streams Json @default("{}")
+
+  // Sponsor curvature
+  sponsorTotalBrands Int   @default(0)
+  sponsorAvgDealSize Float @default(0)
+  sponsorRepeatRate  Float @default(0)
+  sponsorInboundRatio Float @default(0)
+
+  // Infinity loop state
+  infinityLoopTiers     Int   @default(0)
+  infinityLoopReferrals Int   @default(0)
+  infinityLoopValue     Float @default(0)
+
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================================================
+// ATTRACTOR FIELD HISTORY
+// ============================================================================
+
+model AttractorSnapshot {
+  id String @id @default(cuid())
+
+  // Field state
+  fieldStrength       Float
+  adoptionProbability Float
+  resistanceLevel     Float
+  attractorDominance  Float
+  isAttractorPoint    Boolean
+  currentStage        String
+
+  // Components (JSON)
+  components Json
+
+  // Gradient (7D vector as JSON)
+  gradient Json
+
+  curvature Float
+
+  // Aggregate metrics (for platform-wide tracking)
+  totalUsers       Int   @default(0)
+  avgXi            Float @default(0)
+  avgEmergence     Float @default(0)
+  adoptionVelocity Float @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([fieldStrength])
+  @@index([currentStage])
+}
+
+// ============================================================================
+// PLATFORM METRICS (Aggregate)
+// ============================================================================
+
+model PlatformMetrics {
+  id String @id @default(cuid())
+
+  // CCCE aggregate metrics
+  avgLambda Float @default(0.5)
+  avgPhi    Float @default(4.0)
+  avgGamma  Float @default(0.15)
+  avgXi     Float @default(13.3)
+  avgOmega  Float @default(0.3)
+
+  // Adoption metrics
+  totalUsers          Int   @default(0)
+  activeUsers         Int   @default(0)
+  newUsersLast24h     Int   @default(0)
+  adoptionProbability Float @default(0)
+
+  // Field metrics
+  globalFieldStrength Float  @default(0)
+  currentStage        String @default("SEED_FIELD")
+
+  // Computed at
+  computedAt DateTime @default(now())
+
+  @@index([computedAt])
+}
+
+// ============================================================================
+// PHYSICAL CONSTANTS (Reference - immutable in practice)
+// ============================================================================
+
+model PhysicalConstants {
+  id String @id @default("constants")
+
+  lambdaPhi          Float @default(2.176435e-8)  // ΛΦ Universal Memory Constant
+  thetaLock          Float @default(51.843)       // θ_lock Torsion Lock Angle
+  phiThreshold       Float @default(7.6901)       // Φ_threshold Consciousness
+  gammaFixed         Float @default(0.092)        // Γ_fixed Decoherence
+  chiPc              Float @default(0.869)        // χ_pc Phase Conjugate
+  goldenRatio        Float @default(1.618033988749895)
+  emergenceThreshold Float @default(12.369)       // E_threshold
+
+  // These should never change - stored for reference only
+  createdAt DateTime @default(now())
+}

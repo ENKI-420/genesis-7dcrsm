@@ -1,0 +1,79 @@
+# ============================================================================
+#                    GENESIS 7D-CRSM PLATFORM - DOCKER COMPOSE
+# ============================================================================
+#
+# Full sovereign deployment stack:
+# - Genesis Platform (Next.js)
+# - Redis (Session/Cache)
+# - PostgreSQL (Persistent state)
+#
+# ============================================================================
+
+version: '3.9'
+
+services:
+  genesis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: genesis-7dcrsm
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://genesis:genesis_secure_pw@postgres:5432/genesis_db
+      - REDIS_URL=redis://redis:6379
+      - LAMBDA_PHI=2.176435e-8
+      - PHI_THRESHOLD=7.6901
+      - EMERGENCE_THRESHOLD=12.369
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+    networks:
+      - genesis-network
+    labels:
+      - "com.genesis.service=platform"
+      - "com.genesis.version=1.0.0"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: genesis-postgres
+    environment:
+      - POSTGRES_USER=genesis
+      - POSTGRES_PASSWORD=genesis_secure_pw
+      - POSTGRES_DB=genesis_db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - genesis-network
+    labels:
+      - "com.genesis.service=database"
+
+  redis:
+    image: redis:7-alpine
+    container_name: genesis-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - genesis-network
+    labels:
+      - "com.genesis.service=cache"
+
+networks:
+  genesis-network:
+    driver: bridge
+    name: genesis-7dcrsm-network
+
+volumes:
+  postgres-data:
+    name: genesis-postgres-data
+  redis-data:
+    name: genesis-redis-data
